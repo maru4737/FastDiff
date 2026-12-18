@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>FastDiff</title>
+<style>
+:root{
+  --bg:#f3f4f7; --panel:#ffffff; --line:#e2e5ea; --text:#1f2328; --muted:#7a828e; --accent:#2563eb;
+  --gutbg:#fafbfc; --gut:#a0a7b1;
+  --chg:#dce7ff; --chg-g:#c7d8ff; --chg-i:#97b7fa;
+  --del:#ffe1e1; --del-g:#ffcaca; --del-i:#ff9e9e;
+  --ins:#d8f3de; --ins-g:#bde9c8; --ins-i:#86d69a;
+  --mk-chg:#5b8def; --mk-del:#e5484d; --mk-ins:#30a46c;
+  --pad:#f4f5f7; --padline:#e6e8ec; --gap:#eef1f6; --gaptext:#8a93a0;
+  --cur:#2563eb; --hit:#ffe066; --hitrow:rgba(255,214,0,.18); --selall:rgba(37,99,235,.22);
+  --map:#eef0f3; --thumb:rgba(30,35,45,.16); --thumbline:rgba(30,35,45,.35);
+  --fs:13px; --lh:20px;
+}
+.dark{
+  --bg:#16181d; --panel:#1e2128; --line:#2d313a; --text:#d7dae0; --muted:#8b929e; --accent:#5b8def;
+  --gutbg:#1a1d23; --gut:#5d6470;
+  --chg:#1d2a44; --chg-g:#22324f; --chg-i:#2f4f8f;
+  --del:#3a1f23; --del-g:#45252a; --del-i:#7a313a;
+  --ins:#1c3324; --ins-g:#213c2a; --ins-i:#2f6b41;
+  --mk-chg:#5b8def; --mk-del:#e5484d; --mk-ins:#3fb871;
+  --pad:#1b1e24; --padline:#23272e; --gap:#20242b; --gaptext:#6f7783;
+  --cur:#5b8def; --hit:#8a6d00; --hitrow:rgba(255,214,0,.10); --selall:rgba(91,141,239,.25);
+  --map:#1a1d23; --thumb:rgba(255,255,255,.14); --thumbline:rgba(255,255,255,.35);
+}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;font:13px "Segoe UI","Malgun Gothic",sans-serif;background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden;user-select:none}
+button{font:inherit;color:inherit;background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button:disabled{opacity:.4;cursor:default;border-color:var(--line);color:inherit}
+#bar{display:flex;align-items:center;gap:6px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+.sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+.tg{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border:1px solid var(--line);border-radius:999px;cursor:pointer;white-space:nowrap}
+.tg input{display:none}
+.tg:has(input:checked){background:var(--accent);border-color:var(--accent);color:#fff}
+#navinfo{min-width:92px;text-align:center;color:var(--muted);font-variant-numeric:tabular-nums}
+
+#heads{display:flex;background:var(--panel);border-bottom:1px solid var(--line)}
+.phead{flex:1;min-width:0;display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:60px}
+#headR{border-left:2px solid var(--line)}
+.badge{flex:none;width:32px;height:32px;border-radius:8px;display:grid;place-items:center;font-weight:700;font-size:15px;color:#fff;background:#e5484d}
+#headR .badge{background:#30a46c}
+.pinfo{flex:1;min-width:0}
+.fname{font-weight:700;font-size:16px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fname.none{color:var(--muted);font-weight:400}
+.fname:not(.none){cursor:text;border-radius:4px;padding:0 3px;margin-left:-3px}
+.fname:not(.none):hover{background:var(--bg)}
+.fname input.rename{font:inherit;font-weight:600;width:100%;max-width:360px;padding:1px 4px;border:1px solid var(--accent);border-radius:4px;background:var(--panel);color:var(--text);outline:none;user-select:text}
+.fname .dirty{color:#e5a000;margin-right:4px}
+.pmeta{color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pbtns{display:flex;gap:4px;flex:none}
+.pbtns button{padding:5px 11px;font-size:12.5px}
+.pbtns button.save{display:none;border-color:#e5a000;color:#b37a00}
+.pbtns button.save.on{display:inline-block}
+#headspacer{flex:1;min-width:0}
+
+#main{flex:1;display:flex;min-height:0;position:relative;background:var(--panel)}
+.pane{flex:1;display:flex;min-width:0;position:relative;overflow:hidden}
+#paneR{border-left:2px solid var(--line)}
+.gut{flex:none;position:relative;overflow:hidden;background:var(--gutbg);border-right:1px solid var(--line);align-self:flex-start}
+.body{flex:1;min-width:0;overflow-x:scroll;overflow-y:hidden;position:relative}
+.inner{position:relative;height:100%;min-width:100%;outline:none;caret-color:var(--text);cursor:text}
+.r,.g{position:absolute;left:0;top:0;height:var(--lh);line-height:var(--lh);white-space:pre;font-family:Consolas,"D2Coding","Malgun Gothic",monospace;font-size:var(--fs);will-change:transform}
+.r{right:0;padding-left:8px;tab-size:4;user-select:text}
+.g{right:0;text-align:right;padding-right:8px;color:var(--gut);font-size:calc(var(--fs) - 1px)}
+.r.chg{background-color:var(--chg)} .g.chg{background:var(--chg-g);color:var(--text)}
+.r.del{background-color:var(--del)} .g.del{background:var(--del-g);color:var(--text)}
+.r.ins{background-color:var(--ins)} .g.ins{background:var(--ins-g);color:var(--text)}
+.r.pad,.g.pad{background:repeating-linear-gradient(135deg,var(--pad) 0 6px,var(--padline) 6px 7px);cursor:default}
+.r.gap,.g.gap{background:var(--gap);color:var(--gaptext);font-style:italic;cursor:default;user-select:none}
+.r.cur{box-shadow:inset 3px 0 0 var(--cur)}
+.r.hitrow{background-image:linear-gradient(var(--hitrow),var(--hitrow))}
+.pane.allsel .r:not(.pad):not(.gap){background-image:linear-gradient(var(--selall),var(--selall))}
+.r .ic{background:var(--chg-i);border-radius:2px}
+.r .hl{background:var(--hit);color:#000;border-radius:2px;outline:1px solid rgba(0,0,0,.15)}
+.r .more{color:var(--muted);font-style:italic}
+.hint{position:absolute;inset:0;display:none;place-items:center;pointer-events:none;color:var(--muted);text-align:center;line-height:1.9}
+.hint.on{display:grid}
+.hint b{color:var(--text)}
+
+#map{flex:none;width:22px;border-left:1px solid var(--line);background:var(--map);display:block}
+
+#findbox{position:absolute;top:8px;right:34px;z-index:10;display:none;align-items:center;gap:4px;padding:6px;background:var(--panel);border:1px solid var(--line);border-radius:8px;box-shadow:0 6px 20px rgba(0,0,0,.18)}
+#findbox.on{display:flex}
+#find{width:240px;padding:5px 9px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--text);font:inherit;outline:none;user-select:text}
+#find:focus{border-color:var(--accent)}
+#find.nf{border-color:#e5484d;background:rgba(229,72,77,.08)}
+#findcnt{color:var(--muted);min-width:48px;text-align:center;font-variant-numeric:tabular-nums;font-size:12px}
+#findbox button{padding:3px 8px}
+
+#status{display:flex;gap:16px;align-items:center;padding:4px 12px;background:var(--panel);border-top:1px solid var(--line);color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden}
+#status .same{color:#30a46c;font-weight:600}
+#status .k{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+#stright{margin-left:auto}
+
+#busy{position:absolute;top:10px;left:50%;transform:translateX(-50%);background:var(--accent);color:#fff;padding:5px 14px;border-radius:999px;font-size:12px;display:none;z-index:5;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+#toast{position:fixed;bottom:36px;left:50%;transform:translateX(-50%);background:#2b2f36;color:#fff;padding:8px 16px;border-radius:8px;font-size:12px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20;white-space:pre-line;max-width:70vw}
+#toast.on{opacity:.95}
+
+#drop{position:fixed;inset:0;display:none;z-index:30;pointer-events:none;background:rgba(0,0,0,.15)}
+#drop.on{display:flex}
+#drop div{flex:1;margin:14px;border:3px dashed rgba(255,255,255,.7);border-radius:14px;display:grid;place-items:center;font-size:20px;font-weight:600;color:#fff;text-shadow:0 1px 4px rgba(0,0,0,.4);background:rgba(37,99,235,.08)}
+#drop div.on{background:rgba(37,99,235,.45);border-color:#fff}
+</style>
+</head>
+<body>
+
+<div id="bar">
+  <button id="bSwap" title="왼쪽/오른쪽 바꾸기">⇄ 좌우 바꾸기</button>
+  <button id="bReload" title="파일 다시 읽기 (F5)">⟳ 다시 읽기</button>
+  <span class="sep"></span>
+  <label class="tg" title="공백 차이 무시"><input type="checkbox" id="oWs">공백 무시</label>
+  <label class="tg" title="대소문자 차이 무시"><input type="checkbox" id="oCs">대소문자 무시</label>
+  <label class="tg" title="한 줄짜리 JSON 을 들여쓰기해서 비교 (값은 원문 그대로)"><input type="checkbox" id="oJson">JSON 정리</label>
+  <label class="tg" title="같은 줄은 접고 변경 부분(앞뒤 3줄)만 표시"><input type="checkbox" id="oOnly">변경만 보기</label>
+  <label class="tg" title="좌우 가로 스크롤 같이 움직이기"><input type="checkbox" id="oSyncH">가로 동기화</label>
+  <span class="sep"></span>
+  <button id="bPrev" title="이전 변경 (Shift+F8, Alt+↑)">▲ 이전</button>
+  <button id="bNext" title="다음 변경 (F8, Alt+↓)">▼ 다음</button>
+  <span id="navinfo">-</span>
+  <span class="sep"></span>
+  <button id="bFsDn" title="글자 작게 (Ctrl+-, Ctrl+휠)">A−</button>
+  <button id="bFsUp" title="글자 크게 (Ctrl+=, Ctrl+휠)">A+</button>
+  <button id="bTheme" title="밝게/어둡게">◐</button>
+</div>
+
+<div id="heads">
+  <div class="phead" id="headL">
+    <span class="badge">A</span>
+    <div class="pinfo"><div class="fname none">왼쪽 파일 없음</div><div class="pmeta">&nbsp;</div></div>
+    <div class="pbtns"><button class="save" data-side="L" data-act="save" title="저장 (Ctrl+S)">저장</button><button data-side="L" data-act="open">열기</button><button data-side="L" data-act="paste">붙여넣기</button><button data-side="L" data-act="clear">비우기</button></div>
+  </div>
+  <div class="phead" id="headR">
+    <span class="badge">B</span>
+    <div class="pinfo"><div class="fname none">오른쪽 파일 없음</div><div class="pmeta">&nbsp;</div></div>
+    <div class="pbtns"><button class="save" data-side="R" data-act="save" title="저장 (Ctrl+S)">저장</button><button data-side="R" data-act="open">열기</button><button data-side="R" data-act="paste">붙여넣기</button><button data-side="R" data-act="clear">비우기</button></div>
+  </div>
+  <div id="headspacer"></div>
+</div>
+
+<div id="main">
+  <div class="pane" id="paneL">
+    <div class="gut" id="gutL"></div>
+    <div class="body" id="bodyL"><div class="inner" id="innerL" contenteditable="plaintext-only" spellcheck="false"></div></div>
+    <div class="hint" id="hintL"><div><b>왼쪽</b>: 파일을 끌어다 놓거나 [열기]<br>클릭 후 Ctrl+V 로 붙여넣기 · 직접 입력</div></div>
+  </div>
+  <div class="pane" id="paneR">
+    <div class="gut" id="gutR"></div>
+    <div class="body" id="bodyR"><div class="inner" id="innerR" contenteditable="plaintext-only" spellcheck="false"></div></div>
+    <div class="hint" id="hintR"><div><b>오른쪽</b>: 파일을 끌어다 놓거나 [열기]<br>클릭 후 Ctrl+V 로 붙여넣기 · 직접 입력</div></div>
+  </div>
+  <canvas id="map" title="변경 위치 (표시를 누르면 그 변경으로 이동, 드래그로 스크롤)"></canvas>
+  <div id="findbox">
+    <input id="find" placeholder="검색 (Enter 다음, Shift+Enter 이전)" spellcheck="false">
+    <span id="findcnt"></span>
+    <button id="fPrev" title="이전 (Shift+F3)">▲</button>
+    <button id="fNext" title="다음 (F3)">▼</button>
+    <button id="fClose" title="닫기 (Esc)">✕</button>
+  </div>
+  <div id="busy">비교 중…</div>
+</div>
+
+<div id="status"><span id="stleft"></span><span id="stright"></span></div>
+<div id="drop"><div id="dropL">왼쪽(A)에 놓기</div><div id="dropR">오른쪽(B)에 놓기</div></div>
+<div id="toast"></div>
+
+<!-- ===== diff 코어: 메인 스레드와 Worker 가 같이 쓴다 (DOM 사용 금지) ===== -->
+<script id="core">
+"use strict";
+
+function splitLines(s) {
+  if (!s) return [];
+  const a = s.split(/\r\n|\r|\n/);
+  if (a.length && a[a.length - 1] === '') a.pop();
+  return a;
+}
+
+function makeNorm(opt) {
+  if (opt.ws && opt.cs) return s => s.replace(/\s+/g, '').toLowerCase();
+  if (opt.ws) return s => s.replace(/\s+/g, '');
+  if (opt.cs) return s => s.toLowerCase();
+  return null;
+}
+
+/* 줄 → 정수 id (같은 내용 = 같은 id) */
+function toIds(La, Lb, opt) {
+  const norm = makeNorm(opt), map = new Map();
+  let next = 0;
+  const conv = arr => {
+    const r = new Int32Array(arr.length);
+    for (let i = 0; i < arr.length; i++) {
+      const k = norm ? norm(arr[i]) : arr[i];
+      let id = map.get(k);
+      if (id === undefined) { id = next++; map.set(k, id); }
+      r[i] = id;
+    }
+    return r;
+  };
+  const a = conv(La), b = conv(Lb);
+  return { a, b, nIds: next };
+}
+
+/* Myers O(ND). 범위 [a0,a1) x [b0,b1) 를 풀어 ma(a 인덱스 → b 인덱스)에 기록. 한도 초과 시 false (해당 범위는 통째로 변경 처리) */
+function myers(a, a0, a1, b, b0, b1, ma, maxD, budget) {
+  const N = a1 - a0, M = b1 - b0;
+  const lim = Math.min(N + M, maxD);
+  const o = lim + 1;
+  const V = new Int32Array(2 * lim + 3);
+  const trace = [];
+  for (let d = 0; d <= lim; d++) {
+    for (let k = -d; k <= d; k += 2) {
+      let x = (k === -d || (k !== d && V[o + k - 1] < V[o + k + 1])) ? V[o + k + 1] : V[o + k - 1] + 1;
+      let y = x - k;
+      while (x < N && y < M && a[a0 + x] === b[b0 + y]) { x++; y++; }
+      V[o + k] = x;
+      if (x >= N && y >= M) {
+        trace.push(V.slice(o - d, o + d + 1));
+        // 역추적
+        let cx = N, cy = M;
+        for (let dd = d; dd > 0; dd--) {
+          const Vp = trace[dd - 1], dp = dd - 1, kk = cx - cy;
+          const pk = (kk === -dd || (kk !== dd && Vp[kk - 1 + dp] < Vp[kk + 1 + dp])) ? kk + 1 : kk - 1;
+          const px = Vp[pk + dp], py = px - pk;
+          const sx = pk === kk + 1 ? px : px + 1;
+          while (cx > sx) { cx--; cy--; ma[a0 + cx] = b0 + cy; }
+          cx = px; cy = py;
+        }
+        while (cx > 0 && cy > 0) { cx--; cy--; ma[a0 + cx] = b0 + cy; }
+        return true;
+      }
+    }
+    trace.push(V.slice(o - d, o + d + 1));
+    budget -= 2 * d + 1;
+    if (budget < 0) return false;
+  }
+  return false;
+}
+
+/* Patience 앵커: 범위 안에서 양쪽 모두 1번만 나오는 줄 → LIS */
+function uniqueAnchors(a, a0, a1, b, b0, b1, cA, cB, pB) {
+  for (let i = a0; i < a1; i++) cA[a[i]]++;
+  for (let j = b0; j < b1; j++) { const v = b[j]; cB[v]++; pB[v] = j; }
+  const ai = [], bj = [];
+  for (let i = a0; i < a1; i++) { const v = a[i]; if (cA[v] === 1 && cB[v] === 1) { ai.push(i); bj.push(pB[v]); } }
+  for (let i = a0; i < a1; i++) cA[a[i]] = 0;
+  for (let j = b0; j < b1; j++) cB[b[j]] = 0;
+  const k = ai.length;
+  if (!k) return null;
+  const tails = new Int32Array(k), prev = new Int32Array(k);
+  let len = 0;
+  for (let t = 0; t < k; t++) {
+    const v = bj[t];
+    let lo = 0, hi = len;
+    while (lo < hi) { const mid = (lo + hi) >> 1; if (bj[tails[mid]] < v) lo = mid + 1; else hi = mid; }
+    prev[t] = lo > 0 ? tails[lo - 1] : -1;
+    tails[lo] = t;
+    if (lo === len) len++;
+  }
+  const res = new Int32Array(len * 2);
+  let t = tails[len - 1];
+  for (let q = len - 1; q >= 0; q--) { res[2 * q] = ai[t]; res[2 * q + 1] = bj[t]; t = prev[t]; }
+  return res;
+}
+
+/* 줄 매칭: 앞뒤 공통부 제거 → patience 앵커로 분할 → 남은 조각은 Myers */
+function diffIds(a, b, nIds) {
+  const n = a.length, m = b.length, ma = new Int32Array(n).fill(-1);
+  const cA = new Int32Array(nIds), cB = new Int32Array(nIds), pB = new Int32Array(nIds);
+  const st = [0, n, 0, m];
+  while (st.length) {
+    let b1 = st.pop(), b0 = st.pop(), a1 = st.pop(), a0 = st.pop();
+    while (a0 < a1 && b0 < b1 && a[a0] === b[b0]) { ma[a0] = b0; a0++; b0++; }
+    while (a0 < a1 && b0 < b1 && a[a1 - 1] === b[b1 - 1]) { a1--; b1--; ma[a1] = b1; }
+    if (a0 === a1 || b0 === b1) continue;
+    const an = uniqueAnchors(a, a0, a1, b, b0, b1, cA, cB, pB);
+    if (an) {
+      let pa = a0, pb = b0;
+      for (let q = 0; q < an.length; q += 2) {
+        const i = an[q], j = an[q + 1];
+        if (i > pa && j > pb) st.push(pa, i, pb, j);
+        ma[i] = j; pa = i + 1; pb = j + 1;
+      }
+      if (a1 > pa && b1 > pb) st.push(pa, a1, pb, b1);
+      continue;
+    }
+    myers(a, a0, a1, b, b0, b1, ma, 3000, 2e7);
+  }
+  return ma;
+}
+
+/* 두 줄 유사도(앞뒤 공통 길이 기준, 0~1) */
+function lineSim(x, y) {
+  if (x === y) return 1;
+  x = x.trim(); y = y.trim();
+  const lx = x.length, ly = y.length, mx = Math.max(lx, ly);
+  if (!mx) return 1;
+  const mn = Math.min(lx, ly);
+  let p = 0; while (p < mn && x.charCodeAt(p) === y.charCodeAt(p)) p++;
+  let s = 0; while (s < mn - p && x.charCodeAt(lx - 1 - s) === y.charCodeAt(ly - 1 - s)) s++;
+  return (p + s) / mx;
+}
+
+/* 변경 블록 안에서 비슷한 줄끼리 짝짓기 (작은 블록만 DP) */
+function pairBlock(La, i0, dl, Lb, j0, il, norm) {
+  if (dl * il > 40000 || dl === 0 || il === 0) return null;
+  const W = il + 1, sc = new Float32Array((dl + 1) * W), mv = new Uint8Array((dl + 1) * W);
+  const nx = [], ny = [];
+  for (let i = 0; i < dl; i++) nx.push(norm ? norm(La[i0 + i]) : La[i0 + i]);
+  for (let j = 0; j < il; j++) ny.push(norm ? norm(Lb[j0 + j]) : Lb[j0 + j]);
+  for (let i = 1; i <= dl; i++) {
+    for (let j = 1; j <= il; j++) {
+      let best = sc[(i - 1) * W + j], m = 1;
+      if (sc[i * W + j - 1] > best) { best = sc[i * W + j - 1]; m = 2; }
+      const sim = lineSim(nx[i - 1], ny[j - 1]);
+      if (sim >= 0.4 && sc[(i - 1) * W + j - 1] + sim > best) { best = sc[(i - 1) * W + j - 1] + sim; m = 3; }
+      sc[i * W + j] = best; mv[i * W + j] = m;
+    }
+  }
+  const pairs = [];
+  let i = dl, j = il;
+  while (i > 0 && j > 0) {
+    const m = mv[i * W + j];
+    if (m === 3) { pairs.push(i - 1, j - 1); i--; j--; }
+    else if (m === 1) i--; else j--;
+  }
+  const res = [];
+  for (let q = pairs.length - 2; q >= 0; q -= 2) res.push(pairs[q], pairs[q + 1]);
+  return res;
+}
+
+/* 매칭 결과 → 화면 행. t: 0 같음, 1 변경(양쪽), 2 삭제(왼쪽만), 3 추가(오른쪽만) */
+function buildRows(ma, La, Lb, opt) {
+  const n = La.length, m = Lb.length, cap = n + m;
+  const L = new Int32Array(cap), R = new Int32Array(cap), T = new Uint8Array(cap);
+  const norm = makeNorm(opt);
+  let c = 0;
+  const push = (l, r, t) => { L[c] = l; R[c] = r; T[c] = t; c++; };
+  const gapRows = (i, dl, j, il) => {
+    const k = Math.min(dl, il);
+    for (let q = 0; q < k; q++) push(i + q, j + q, 1);
+    for (let q = k; q < dl; q++) push(i + q, -1, 2);
+    for (let q = k; q < il; q++) push(-1, j + q, 3);
+  };
+  let i = 0, j = 0;
+  while (i < n || j < m) {
+    if (i < n && ma[i] === j) { push(i, j, 0); i++; j++; continue; }
+    let i2 = i; while (i2 < n && ma[i2] === -1) i2++;
+    const j2 = i2 < n ? ma[i2] : m;
+    const dl = i2 - i, il = j2 - j;
+    const pairs = (dl !== il) ? pairBlock(La, i, dl, Lb, j, il, norm) : null;
+    if (pairs && pairs.length) {
+      let ci = 0, cj = 0;
+      for (let q = 0; q < pairs.length; q += 2) {
+        const pi = pairs[q], pj = pairs[q + 1];
+        gapRows(i + ci, pi - ci, j + cj, pj - cj);
+        push(i + pi, j + pj, 1);
+        ci = pi + 1; cj = pj + 1;
+      }
+      gapRows(i + ci, dl - ci, j + cj, il - cj);
+    } else {
+      gapRows(i, dl, j, il);
+    }
+    i = i2; j = j2;
+  }
+  return { l: L.slice(0, c), r: R.slice(0, c), t: T.slice(0, c), n: c };
+}
+
+function computeDiff(tL, tR, opt) {
+  return computeDiffLines(splitLines(tL), splitLines(tR), opt);
+}
+
+function computeDiffLines(La, Lb, opt) {
+  const t0 = Date.now();
+  const { a, b, nIds } = toIds(La, Lb, opt);
+  const ma = diffIds(a, b, nIds);
+  const rows = buildRows(ma, La, Lb, opt);
+  rows.ms = Date.now() - t0;
+  return rows;
+}
+
+/* ---- 줄 안(토큰 단위) 차이 ---- */
+const TOKRE = /[A-Za-z0-9_\u00C0-\u024F\u3040-\u30FF\u4E00-\u9FFF\uAC00-\uD7A3]+|\s+|[^]/g;
+function tokenize(s, opt) {
+  const toks = [], st = [], en = [];
+  TOKRE.lastIndex = 0;
+  let m;
+  while ((m = TOKRE.exec(s))) {
+    const w = m[0];
+    if (opt.ws && /^\s/.test(w)) continue;
+    toks.push(opt.cs ? w.toLowerCase() : w); st.push(m.index); en.push(m.index + w.length);
+  }
+  return { toks, st, en };
+}
+function intraDiff(x, y, opt) {
+  const X = tokenize(x, opt), Y = tokenize(y, opt);
+  const map = new Map();
+  const id = w => { let v = map.get(w); if (v === undefined) { v = map.size; map.set(w, v); } return v; };
+  const a = X.toks.map(id), b = Y.toks.map(id);
+  const n = a.length, m = b.length, ma = new Int32Array(n).fill(-1);
+  let a0 = 0, b0 = 0, a1 = n, b1 = m;
+  while (a0 < a1 && b0 < b1 && a[a0] === b[b0]) { ma[a0] = b0; a0++; b0++; }
+  while (a0 < a1 && b0 < b1 && a[a1 - 1] === b[b1 - 1]) { a1--; b1--; ma[a1] = b1; }
+  if (a0 < a1 && b0 < b1) myers(a, a0, a1, b, b0, b1, ma, 600, 4e5);
+  const mb = new Uint8Array(m);
+  let same = 0;
+  for (let i = 0; i < n; i++) if (ma[i] >= 0) { mb[ma[i]] = 1; same += X.en[i] - X.st[i]; }
+  const rx = [], ry = [];
+  const add = (arr, s, e, src) => {
+    const last = arr[arr.length - 1];
+    // 공백만 사이에 둔 조각은 합쳐서 보기 좋게
+    if (last && /^\s*$/.test(src.slice(last[1], s))) last[1] = e; else arr.push([s, e]);
+  };
+  for (let i = 0; i < n; i++) if (ma[i] < 0) add(rx, X.st[i], X.en[i], x);
+  for (let j = 0; j < m; j++) if (!mb[j]) add(ry, Y.st[j], Y.en[j], y);
+  const mx = Math.max(x.length, y.length) || 1;
+  if (same / mx < 0.2) return null; // 거의 다른 줄이면 줄 단위 색만
+  return { L: rx, R: ry };
+}
+
+if (typeof WorkerGlobalScope !== 'undefined' && self instanceof WorkerGlobalScope) {
+  self.onmessage = e => {
+    const { id, tL, tR, opt } = e.data;
+    try {
+      const r = computeDiff(tL, tR, opt);
+      self.postMessage({ id, l: r.l, r: r.r, t: r.t, n: r.n, ms: r.ms }, [r.l.buffer, r.r.buffer, r.t.buffer]);
+    } catch (err) {
+      self.postMessage({ id, error: String(err && err.message || err) });
+    }
+  };
+}
+</script>
+
+<!-- ===== 화면 ===== -->
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+const host = window.chrome && window.chrome.webview ? window.chrome.webview : null;
+const MAXCH = 10000;      // 한 줄 최대 표시 글자 수 (넘는 줄은 편집 불가)
+const CTX = 3;            // 변경만 보기: 앞뒤 문맥 줄
+const SIDES = ['L', 'R'];
+
+const DEF_OPT = { ws: false, cs: false, json: false, only: false, syncH: true, dark: false, fs: 13 };
+let savedOpt = {};
+try { savedOpt = JSON.parse(localStorage.getItem('fastdiff.opt') || '{}'); } catch (_) { }
+
+const S = {
+  side: { L: emptySide(), R: emptySide() },
+  lines: { L: [], R: [] },
+  lineRow: { L: new Int32Array(0), R: new Int32Array(0) },
+  opt: Object.assign({}, DEF_OPT, savedOpt),
+  rows: null, blocks: new Int32Array(0), blockDisp: new Int32Array(0),
+  dispMap: null, rowDisp: null, dispN: 0,
+  stats: null, ms: 0, single: false,
+  top: 0, keepTop: false, cur: -1, ver: 0,
+  intra: new Map(),
+  find: { q: '', ql: '', di: -1, row: -1 },
+  LH: 20, CW: 7.2,
+  diffId: 0, pending: false,
+  // 편집
+  caret: null, goal: 0, allSel: null, composing: false, activeSide: 'L',
+  undo: [], redo: [], lastUndo: { kind: '', side: '', li: -1, t: 0 }, editDiffT: 0,
+  dirtySent: false, titleSent: null,
+};
+function emptySide() { return { name: '', path: null, enc: '', size: 0, text: null, eol: '', trail: false, jsonErr: false, dirty: false, stale: false }; }
+
+const P = {};
+for (const side of SIDES) {
+  P[side] = { pane: $('pane' + side), gut: $('gut' + side), body: $('body' + side), inner: $('inner' + side), hint: $('hint' + side), head: $('head' + side), rows: [], gs: [], width: 0 };
+}
+const mapC = $('map');
+
+/* ---------- 유틸 ---------- */
+const nf = n => n.toLocaleString('ko-KR');
+const esc = s => s.replace(/[&<>]/g, c => c === '&' ? '&amp;' : c === '<' ? '&lt;' : '&gt;');
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function fmtSize(b) { if (!b) return ''; if (b < 1024) return b + 'B'; if (b < 1048576) return (b / 1024).toFixed(1) + 'KB'; return (b / 1048576).toFixed(1) + 'MB'; }
+let toastT = 0;
+function toast(msg, ms = 2200) { const t = $('toast'); t.textContent = msg; t.classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('on'), ms); }
+function saveOpt() { localStorage.setItem('fastdiff.opt', JSON.stringify(S.opt)); }
+function detectEol(s) {
+  if (!s) return '';
+  const i = s.indexOf('\n');
+  if (i < 0) return s.indexOf('\r') >= 0 ? 'CR' : '';
+  return i > 0 && s.charCodeAt(i - 1) === 13 ? 'CRLF' : 'LF';
+}
+const eolStr = s => s.eol === 'LF' ? '\n' : s.eol === 'CR' ? '\r' : '\r\n';
+function isWs(c) { return c === 32 || c === 10 || c === 13 || c === 9; }
+function joinLines(side) {
+  const s = S.side[side], L = S.lines[side], e = eolStr(s);
+  return L.join(e) + (s.trail && L.length ? e : '');
+}
+/* 편집된 쪽은 원문 텍스트를 현재 줄로 다시 만든다 */
+function syncText(side) {
+  const s = S.side[side];
+  if (s.stale) { s.text = joinLines(side); s.stale = false; }
+}
+
+/* JSON 들여쓰기: 파싱하지 않고 토큰만 재배치 → 큰 숫자·원문 값 그대로 유지 */
+function fmtJson(s) {
+  const n = s.length;
+  let i = 0;
+  while (i < n && isWs(s.charCodeAt(i))) i++;
+  if (i >= n) return null;
+  const c0 = s.charCodeAt(i);
+  if (c0 !== 123 && c0 !== 91) return null;
+  const NL = [];
+  const nl = d => NL[d] || (NL[d] = '\n' + '  '.repeat(d));
+  const parts = [];
+  let depth = 0;
+  for (; i < n; i++) {
+    const c = s.charCodeAt(i);
+    if (c === 34) {
+      let j = i + 1;
+      while (j < n) { const d = s.charCodeAt(j); if (d === 92) j += 2; else if (d === 34) break; else j++; }
+      if (j >= n) return null;
+      parts.push(s.slice(i, j + 1)); i = j;
+    } else if (c === 123 || c === 91) {
+      let j = i + 1;
+      while (j < n && isWs(s.charCodeAt(j))) j++;
+      const close = c === 123 ? 125 : 93;
+      if (j < n && s.charCodeAt(j) === close) { parts.push(c === 123 ? '{}' : '[]'); i = j; if (depth === 0) parts.push('\n'); }
+      else { depth++; parts.push(c === 123 ? '{' : '[', nl(depth)); }
+    } else if (c === 125 || c === 93) {
+      depth--;
+      if (depth < 0) return null;
+      parts.push(nl(depth), c === 125 ? '}' : ']');
+      if (depth === 0) parts.push('\n');
+    } else if (c === 44) {
+      parts.push(',', nl(depth));
+    } else if (c === 58) {
+      parts.push(': ');
+    } else if (isWs(c)) {
+      // skip
+    } else {
+      let j = i;
+      while (j < n) { const d = s.charCodeAt(j); if (d === 44 || d === 58 || d === 123 || d === 125 || d === 91 || d === 93 || d === 34 || isWs(d)) break; j++; }
+      parts.push(s.slice(i, j)); i = j - 1;
+    }
+  }
+  if (depth !== 0) return null;
+  return parts.join('');
+}
+
+function isWide(c) {
+  return c >= 0x1100 && (c <= 0x115f || (c >= 0x2e80 && c <= 0xa4cf) || (c >= 0xac00 && c <= 0xd7a3) ||
+    (c >= 0xf900 && c <= 0xfaff) || (c >= 0xfe30 && c <= 0xfe4f) || (c >= 0xff00 && c <= 0xff60) || (c >= 0xffe0 && c <= 0xffe6));
+}
+function maxCols(lines) {
+  let best = 0;
+  for (let q = 0; q < lines.length; q++) {
+    const s = lines[q], len = Math.min(s.length, MAXCH);
+    if (len * 4 <= best) continue;
+    let w = 0;
+    for (let i = 0; i < len; i++) { const c = s.charCodeAt(i); w += c === 9 ? 4 : isWide(c) ? 2 : 1; }
+    if (s.length > MAXCH) w += 16;
+    if (w > best) best = w;
+  }
+  return best;
+}
+
+/* ---------- 파일 받기 ---------- */
+function setSide(side, d) {
+  const s0 = S.side[side];
+  if (s0.dirty && !confirm(`${side === 'L' ? '왼쪽' : '오른쪽'}에 저장하지 않은 수정이 있습니다. 버리고 바꿀까요?`)) return;
+  const s = emptySide();
+  s.name = d.name || ''; s.path = d.path || null; s.enc = d.encoding || ''; s.size = d.size || 0;
+  s.text = d.text == null ? '' : d.text; s.eol = detectEol(s.text);
+  s.trail = /(\r\n|\r|\n)$/.test(s.text);
+  S.side[side] = s;
+  dropUndo(side);
+  S.keepTop = false;
+  if (S.caret && S.caret.side === side) S.caret = null;
+  updateHeads();
+  scheduleDiff();
+}
+function clearSide(side) {
+  if (S.side[side].dirty && !confirm('저장하지 않은 수정이 있습니다. 비울까요?')) return;
+  S.side[side] = emptySide(); S.lines[side] = []; dropUndo(side);
+  if (S.caret && S.caret.side === side) S.caret = null;
+  updateHeads(); scheduleDiff();
+}
+function dropUndo(side) { S.undo = S.undo.filter(u => u.side !== side); S.redo = S.redo.filter(u => u.side !== side); }
+
+function updateHeads() {
+  for (const side of SIDES) {
+    const s = S.side[side], h = P[side].head;
+    const fn = h.querySelector('.fname'), meta = h.querySelector('.pmeta');
+    if (s.text == null) {
+      fn.textContent = side === 'L' ? '왼쪽 파일 없음' : '오른쪽 파일 없음'; fn.classList.add('none'); fn.title = '';
+      meta.innerHTML = '&nbsp;'; meta.title = '';
+    } else {
+      fn.innerHTML = (s.dirty ? '<span class="dirty">●</span>' : '') + esc(s.name || '(이름 없음)');
+      fn.classList.remove('none'); fn.title = (s.path ? s.path + '\n' : '') + '클릭해서 이름 바꾸기';
+      const parts = [];
+      if (s.dirty) parts.push('수정됨');
+      if (s.path) parts.push(s.path);
+      if (s.enc) parts.push(s.enc);
+      if (s.eol) parts.push(s.eol);
+      parts.push(nf(S.lines[side].length) + '줄');
+      if (s.size && !s.dirty) parts.push(fmtSize(s.size));
+      if (S.opt.json) parts.push(s.jsonErr ? 'JSON 아님(원문 비교)' : 'JSON 정리됨');
+      meta.textContent = parts.join(' · '); meta.title = meta.textContent;
+    }
+    h.querySelector('.save').classList.toggle('on', !!s.dirty);
+    P[side].hint.classList.toggle('on', s.text == null);
+  }
+  $('bReload').disabled = !host || !(S.side.L.path || S.side.R.path);
+  if (host) {
+    const L = S.side.L, R = S.side.R;
+    const nm = s => s.text == null ? '-' : (s.dirty ? '● ' : '') + (s.name || '(텍스트)');
+    const t = (L.text != null || R.text != null) ? `${nm(L)} ↔ ${nm(R)}` : '';
+    if (t !== S.titleSent) { S.titleSent = t; host.postMessage({ type: 'title', text: t }); }
+    const dirty = !!(L.dirty || R.dirty);
+    if (dirty !== S.dirtySent) { S.dirtySent = dirty; host.postMessage({ type: 'dirty', value: dirty }); }
+  }
+}
+
+/* ---------- 비교 실행 ---------- */
+let worker = null;
+try {
+  const url = URL.createObjectURL(new Blob([$('core').textContent], { type: 'text/javascript' }));
+  worker = new Worker(url);
+  worker.onmessage = e => onDiff(e.data);
+  worker.onerror = e => { console.error(e); worker = null; toast('Worker 오류 - 메인 스레드에서 다시 비교합니다'); runDiff(); };
+} catch (e) { worker = null; }
+
+function scheduleDiff() {
+  if (S.pending) return;
+  S.pending = true;
+  setTimeout(() => { S.pending = false; runDiff(); }, 0);
+}
+
+let busyT = 0;
+/* 원문 텍스트 기준 전체 비교 (파일 로드·옵션 변경) */
+function runDiff() {
+  clearTimeout(S.editDiffT); S.editDiffT = 0;
+  const L = S.side.L, R = S.side.R;
+  syncText('L'); syncText('R');
+  let tL = L.text || '', tR = R.text || '';
+  L.jsonErr = R.jsonErr = false;
+  if (S.opt.json) {
+    if (L.text) { const f = fmtJson(tL); if (f == null) L.jsonErr = true; else tL = f; }
+    if (R.text) { const f = fmtJson(tR); if (f == null) R.jsonErr = true; else tR = f; }
+  }
+  S.lines.L = splitLines(tL);
+  S.lines.R = splitLines(tR);
+  updateHeads();
+  const id = ++S.diffId;
+  if (L.text == null || R.text == null) { singleDiff(id); return; }
+  const opt = { ws: S.opt.ws, cs: S.opt.cs };
+  clearTimeout(busyT);
+  busyT = setTimeout(() => { if (id === S.diffId) $('busy').style.display = 'block'; }, 150);
+  if (worker) worker.postMessage({ id, tL, tR, opt });
+  else setTimeout(() => { const r = computeDiff(tL, tR, opt); r.id = id; onDiff(r); }, 0);
+}
+/* 한쪽만 있으면 비교 없이 그대로 표시 */
+function singleDiff(id) {
+  const has = S.side.L.text != null ? 'L' : S.side.R.text != null ? 'R' : null;
+  const n = has ? S.lines[has].length : 0;
+  const l = new Int32Array(n).fill(-1), r = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) (has === 'L' ? l : r)[i] = i;
+  onDiff({ id, l, r, t: new Uint8Array(n), n, ms: 0, single: true });
+}
+/* 편집 후 현재 줄 배열 기준 즉시 비교 (메인 스레드) */
+function diffSync() {
+  clearTimeout(S.editDiffT); S.editDiffT = 0;
+  const id = ++S.diffId;
+  S.keepTop = true;
+  if (S.side.L.text == null || S.side.R.text == null) { singleDiff(id); return; }
+  const r = computeDiffLines(S.lines.L, S.lines.R, { ws: S.opt.ws, cs: S.opt.cs });
+  r.id = id;
+  onDiff(r);
+}
+function scheduleEditDiff() {
+  clearTimeout(S.editDiffT);
+  S.editDiffT = setTimeout(() => {
+    if (S.composing) { scheduleEditDiff(); return; }
+    const c = S.caret;
+    diffSync();
+    if (c && edFocused()) setCaret(c.side, c.li, c.col, { scroll: false });
+  }, 350);
+}
+
+function onDiff(r) {
+  if (r.id !== S.diffId) return;
+  clearTimeout(busyT);
+  $('busy').style.display = 'none';
+  if (r.error) { toast('비교 실패: ' + r.error, 4000); return; }
+
+  S.rows = { l: r.l, r: r.r, t: r.t, n: r.n };
+  S.ms = r.ms; S.single = !!r.single;
+  const t = r.t, n = r.n, bl = [];
+  let chg = 0, del = 0, ins = 0;
+  for (let i = 0; i < n; i++) { const v = t[i]; if (v === 1) chg++; else if (v === 2) del++; else if (v === 3) ins++; }
+  for (let i = 0; i < n;) {
+    if (t[i] === 0) { i++; continue; }
+    let j = i; while (j < n && t[j] !== 0) j++;
+    bl.push(i, j); i = j;
+  }
+  S.blocks = Int32Array.from(bl);
+  S.stats = { chg, del, ins, blocks: bl.length / 2 };
+  for (const side of SIDES) {
+    const src = side === 'L' ? r.l : r.r, arr = new Int32Array(S.lines[side].length).fill(-1);
+    for (let i = 0; i < n; i++) { const li = src[i]; if (li >= 0) arr[li] = i; }
+    S.lineRow[side] = arr;
+  }
+  S.intra.clear();
+  S.cur = -1;
+  S.find.di = -1; S.find.row = -1;
+  buildDisp();
+  computeWidths();
+  if (!S.keepTop) S.top = 0;
+  S.keepTop = false;
+  S.ver++;
+  layout();
+  drawMapBase();
+  updateStatus();
+  updateNav();
+  updateHeads();
+  if (S.find.q) countFind();
+}
+
+function buildDisp() {
+  const n = S.rows ? S.rows.n : 0, B = S.blocks, nb = B.length / 2;
+  S.blockDisp = new Int32Array(nb);
+  if (!S.opt.only || nb === 0) {
+    S.dispMap = null; S.rowDisp = null; S.dispN = n;
+    for (let b = 0; b < nb; b++) S.blockDisp[b] = B[2 * b];
+    return;
+  }
+  const keep = new Uint8Array(n);
+  for (let b = 0; b < nb; b++) keep.fill(1, Math.max(0, B[2 * b] - CTX), Math.min(n, B[2 * b + 1] + CTX));
+  // 커서가 있는 줄은 접지 않는다
+  if (S.caret && S.lineRow[S.caret.side]) { const ri = S.lineRow[S.caret.side][S.caret.li]; if (ri >= 0) keep[ri] = 1; }
+  const out = [], rowDisp = new Int32Array(n);
+  let gap = 0;
+  for (let i = 0; i < n; i++) {
+    if (keep[i]) { if (gap) { out.push(-gap); gap = 0; } rowDisp[i] = out.length; out.push(i); }
+    else { rowDisp[i] = out.length; gap++; }
+  }
+  if (gap) out.push(-gap);
+  S.dispMap = Int32Array.from(out); S.rowDisp = rowDisp; S.dispN = out.length;
+  for (let b = 0; b < nb; b++) S.blockDisp[b] = rowDisp[B[2 * b]];
+}
+const rowToDisp = ri => S.rowDisp ? S.rowDisp[ri] : ri;
+const dispToRow = di => S.dispMap ? S.dispMap[di] : di;
+const lineAt = (side, ri) => side === 'L' ? S.rows.l[ri] : S.rows.r[ri];
+
+/* ---------- 크기/스크롤 ---------- */
+function measure() {
+  document.documentElement.style.setProperty('--fs', S.opt.fs + 'px');
+  S.LH = Math.round(S.opt.fs * 1.55);
+  document.documentElement.style.setProperty('--lh', S.LH + 'px');
+  const cv = document.createElement('canvas').getContext('2d');
+  cv.font = `${S.opt.fs}px Consolas, "D2Coding", monospace`;
+  S.CW = cv.measureText('0'.repeat(100)).width / 100;
+}
+function computeWidths() {
+  for (const side of SIDES) {
+    const cols = maxCols(S.lines[side]);
+    P[side].width = Math.ceil(cols * S.CW + 60);
+    const digits = String(Math.max(S.lines[side].length, 1)).length;
+    P[side].gut.style.width = Math.ceil((digits + 1) * S.CW + 14) + 'px';
+  }
+}
+const viewH = () => P.L.body.clientHeight;
+const maxTop = () => Math.max(0, S.dispN * S.LH - viewH() + S.LH);
+function layout() {
+  for (const side of SIDES) {
+    P[side].inner.style.width = P[side].width + 'px';
+    P[side].gut.style.height = viewH() + 'px';
+    // 위 파일 칸을 아래 창 폭에 맞춘다
+    P[side].head.style.flex = `0 0 ${P[side].pane.getBoundingClientRect().width}px`;
+  }
+  setTop(S.top);
+}
+function setTop(px) {
+  S.top = clamp(px, 0, maxTop());
+  requestRender();
+}
+$('main').addEventListener('wheel', e => {
+  if (e.ctrlKey) { e.preventDefault(); setFs(S.opt.fs + (e.deltaY < 0 ? 1 : -1)); return; }
+  if (e.target.closest && e.target.closest('#findbox')) return;
+  if (e.shiftKey || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return; // 가로 스크롤은 기본 동작
+  e.preventDefault();
+  const k = e.deltaMode === 1 ? S.LH : e.deltaMode === 2 ? viewH() : 1;
+  setTop(S.top + e.deltaY * k);
+}, { passive: false });
+
+let syncing = false;
+for (const side of SIDES) {
+  P[side].body.addEventListener('scroll', () => {
+    if (!S.opt.syncH || syncing) { syncing = false; return; }
+    const o = P[side === 'L' ? 'R' : 'L'].body;
+    if (o.scrollLeft !== P[side].body.scrollLeft) { syncing = true; o.scrollLeft = P[side].body.scrollLeft; }
+  });
+}
+
+/* ---------- 렌더링 (보이는 줄만, 링 버퍼 재사용) ---------- */
+let rafOn = false;
+function requestRender() { if (!rafOn) { rafOn = true; requestAnimationFrame(render); } }
+
+function ensurePool(side, cnt) {
+  const p = P[side];
+  if (p.rows.length >= cnt) return;
+  p.inner.textContent = ''; p.gut.textContent = '';
+  p.rows = []; p.gs = [];
+  for (let k = 0; k < cnt; k++) {
+    const r = document.createElement('div'); r.className = 'r'; r._k = -1; r._li = -1; r._side = side; r._ce = ''; p.inner.appendChild(r);
+    const g = document.createElement('div'); g.className = 'g'; p.gut.appendChild(g);
+    p.rows.push(r); p.gs.push(g);
+  }
+}
+
+function rowOf(node) {
+  let n = node;
+  while (n) {
+    if (n.nodeType === 1) { if (n._side) return n; if (n.classList.contains('inner')) return null; }
+    n = n.parentNode;
+  }
+  return null;
+}
+
+function render() {
+  rafOn = false;
+  const LH = S.LH, vh = viewH(), top = S.top;
+  const first = Math.floor(top / LH), off = top - first * LH;
+  const cnt = Math.ceil((vh + off) / LH) + 1;
+  const sel = getSelection();
+  const selRow = sel.rangeCount && sel.focusNode ? rowOf(sel.focusNode) : null;
+  let lost = false;
+  for (const side of SIDES) {
+    const p = P[side];
+    ensurePool(side, cnt + 4);
+    const size = p.rows.length, used = new Uint8Array(size);
+    for (let k = 0; k < cnt; k++) {
+      const di = first + k;
+      if (di >= S.dispN) break;
+      const slot = di % size;
+      used[slot] = 1;
+      const el = p.rows[slot], g = p.gs[slot];
+      el.style.transform = g.style.transform = `translateY(${k * LH - off}px)`;
+      if (el._k !== di || el._v !== S.ver) {
+        if (el === selRow && !S.composing) lost = true;
+        if (el === selRow && S.composing && el._k === di) { /* 조합 중인 줄은 건드리지 않음 */ }
+        else { el._k = di; el._v = S.ver; fillRow(el, g, side, di); }
+      }
+      if (el.style.display) { el.style.display = ''; g.style.display = ''; }
+    }
+    for (let s = 0; s < size; s++) {
+      if (!used[s] && p.rows[s].style.display !== 'none') {
+        if (p.rows[s] === selRow) lost = true;
+        p.rows[s].style.display = 'none'; p.gs[s].style.display = 'none'; p.rows[s]._k = -1;
+      }
+    }
+  }
+  if (selRow && !selRow.isConnected) lost = true;
+  if (lost) { if (!placeCaretDom()) sel.removeAllRanges(); }
+  else if (!sel.rangeCount && S.caret && edFocused()) placeCaretDom(); // 다시 보이면 커서 복원
+  drawMap();
+}
+
+function setCE(el, v) { if (el._ce !== v) { el._ce = v; el.contentEditable = v; } }
+
+function fillRow(el, g, side, di) {
+  const ri = dispToRow(di);
+  if (ri < 0) {
+    el.className = 'r gap'; g.className = 'g gap'; el._li = -1; setCE(el, 'false');
+    el.textContent = side === 'L' ? `  ⋯ 같은 줄 ${nf(-ri)}개 접힘 ⋯` : ''; g.textContent = '';
+    return;
+  }
+  const R = S.rows, t = R.t[ri], li = lineAt(side, ri);
+  el._li = li;
+  if (li < 0) {
+    const empty = S.side[side].text == null;
+    el.className = empty ? 'r' : 'r pad'; g.className = empty ? 'g' : 'g pad';
+    el.textContent = ''; g.textContent = ''; setCE(el, 'false');
+    return;
+  }
+  const cls = t === 0 ? '' : t === 1 ? ' chg' : t === 2 ? ' del' : ' ins';
+  let extra = '';
+  if (S.cur >= 0 && ri >= S.blocks[2 * S.cur] && ri < S.blocks[2 * S.cur + 1]) extra += ' cur';
+  if (ri === S.find.row) extra += ' hitrow';
+  el.className = 'r' + cls + extra;
+  g.className = 'g' + cls;
+  g.textContent = li + 1;
+
+  const full = S.lines[side][li];
+  const long = full.length > MAXCH;
+  setCE(el, long ? 'false' : 'inherit');
+  const text = long ? full.slice(0, MAXCH) : full;
+  const ranges = [];
+  if (t === 1) {
+    let it = S.intra.get(ri);
+    if (it === undefined) {
+      const a = S.lines.L[R.l[ri]], b = S.lines.R[R.r[ri]];
+      it = (a == null || b == null) ? null : intraDiff(a.length > MAXCH ? a.slice(0, MAXCH) : a, b.length > MAXCH ? b.slice(0, MAXCH) : b, S.opt);
+      if (S.intra.size > 20000) S.intra.clear();
+      S.intra.set(ri, it);
+    }
+    if (it) for (const [s, e] of it[side]) ranges.push({ s, e, c: 'ic' });
+  }
+  if (S.find.ql) {
+    const low = text.toLowerCase(), q = S.find.ql;
+    let p = low.indexOf(q), guard = 0;
+    while (p >= 0 && guard++ < 500) { ranges.push({ s: p, e: p + q.length, c: 'hl' }); p = low.indexOf(q, p + q.length); }
+  }
+  const more = long ? `<span class="more"> …(+${nf(full.length - MAXCH)}자, 긴 줄은 편집 불가)</span>` : '';
+  if (!ranges.length && !more) { el.textContent = text; return; }
+  el.innerHTML = segHtml(text, ranges) + more;
+}
+
+function segHtml(text, ranges) {
+  if (!ranges.length) return esc(text);
+  const pts = new Set([0, text.length]);
+  for (const r of ranges) { pts.add(Math.min(r.s, text.length)); pts.add(Math.min(r.e, text.length)); }
+  const arr = [...pts].sort((a, b) => a - b);
+  let html = '';
+  for (let q = 0; q < arr.length - 1; q++) {
+    const s = arr[q], e = arr[q + 1];
+    if (s >= e) continue;
+    let cls = '';
+    for (const r of ranges) if (r.s <= s && r.e >= e && cls.indexOf(r.c) < 0) cls += (cls ? ' ' : '') + r.c;
+    const piece = esc(text.slice(s, e));
+    html += cls ? `<span class="${cls}">${piece}</span>` : piece;
+  }
+  return html;
+}
+
+/* ---------- 오른쪽 스크롤바 (변경 위치 표시) ---------- */
+let mapBase = null;
+function cssVar(n) { return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function drawMapBase() {
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(1, Math.round(mapC.clientWidth * dpr)), h = Math.max(1, Math.round(mapC.clientHeight * dpr));
+  mapC.width = w; mapC.height = h;
+  mapBase = document.createElement('canvas'); mapBase.width = w; mapBase.height = h;
+  const c = mapBase.getContext('2d');
+  c.fillStyle = cssVar('--map'); c.fillRect(0, 0, w, h);
+  if (S.rows && S.dispN) {
+    const N = S.dispN, B = S.blocks, t = S.rows.t;
+    const col = { 1: cssVar('--mk-chg'), 2: cssVar('--mk-del'), 3: cssVar('--mk-ins') };
+    const minH = Math.round(3 * dpr), x0 = Math.round(3 * dpr), bw = w - 2 * x0;
+    for (let b = 0; b < B.length; b += 2) {
+      let s = B[b];
+      const e = B[b + 1];
+      while (s < e) {
+        const tp = t[s];
+        let q = s; while (q < e && t[q] === tp) q++;
+        const y0 = rowToDisp(s) / N * h, y1 = (rowToDisp(q - 1) + 1) / N * h;
+        c.fillStyle = col[tp];
+        c.fillRect(x0, Math.floor(y0), bw, Math.max(minH, Math.ceil(y1 - y0)));
+        s = q;
+      }
+    }
+  }
+  drawMap();
+}
+function thumbGeom(H) {
+  const total = S.dispN * S.LH, vh = viewH();
+  if (total <= vh || total <= 0) return null;
+  const th = Math.max(28, vh / total * H), mt = maxTop();
+  const ty = mt > 0 ? S.top / mt * (H - th) : 0;
+  return { ty, th };
+}
+function drawMap() {
+  if (!mapBase) return;
+  const c = mapC.getContext('2d'), w = mapC.width, h = mapC.height, dpr = window.devicePixelRatio || 1;
+  c.drawImage(mapBase, 0, 0);
+  // 현재 변경 위치
+  if (S.cur >= 0 && S.dispN) {
+    const y = S.blockDisp[S.cur] / S.dispN * h;
+    c.fillStyle = cssVar('--text'); c.fillRect(0, Math.floor(y) - dpr, Math.round(3 * dpr), Math.round(4 * dpr));
+  }
+  const g = thumbGeom(h / dpr);
+  if (!g) return;
+  const y = g.ty * dpr, th = g.th * dpr;
+  c.fillStyle = cssVar('--thumb');
+  c.beginPath(); c.roundRect(dpr, y, w - 2 * dpr, th, 4 * dpr); c.fill();
+  c.strokeStyle = cssVar('--thumbline'); c.lineWidth = dpr; c.stroke();
+}
+/* y(px) 근처의 변경 블록 (클릭 허용 오차 4px) */
+function blockNear(y, H) {
+  const nb = S.blocks.length / 2, N = S.dispN;
+  if (!nb || !N) return -1;
+  const di = y / H * N;
+  let lo = 0, hi = nb;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (S.blockDisp[m] < di) lo = m + 1; else hi = m; }
+  let best = -1, bd = 1e9;
+  for (const b of [lo - 2, lo - 1, lo, lo + 1]) {
+    if (b < 0 || b >= nb) continue;
+    const y0 = S.blockDisp[b] / N * H, y1 = Math.max(y0 + 3, (rowToDisp(S.blocks[2 * b + 1] - 1) + 1) / N * H);
+    const d = y < y0 ? y0 - y : y > y1 ? y - y1 : 0;
+    if (d < bd) { bd = d; best = b; }
+  }
+  return bd <= 4 ? best : -1;
+}
+let mapDrag = null;
+mapC.addEventListener('mousedown', e => {
+  e.preventDefault();
+  const rect = mapC.getBoundingClientRect(), y = e.clientY - rect.top, H = rect.height;
+  if (!S.dispN) return;
+  const g = thumbGeom(H);
+  const b = blockNear(y, H);
+  if (b >= 0 && !(g && y >= g.ty + 3 && y <= g.ty + g.th - 3 && e.detail === 0)) { gotoBlock(b); return; }
+  if (g && y >= g.ty && y <= g.ty + g.th) { mapDrag = { off: y - g.ty }; return; }
+  // 빈 곳: 그 위치로 이동 후 드래그 계속
+  setTop(y / H * S.dispN * S.LH - viewH() / 2);
+  const g2 = thumbGeom(H);
+  mapDrag = { off: g2 ? g2.th / 2 : 0 };
+});
+window.addEventListener('mousemove', e => {
+  const rect = mapC.getBoundingClientRect();
+  if (mapDrag) {
+    const H = rect.height, g = thumbGeom(H);
+    if (!g) return;
+    const ty = clamp(e.clientY - rect.top - mapDrag.off, 0, H - g.th);
+    setTop(H - g.th > 0 ? ty / (H - g.th) * maxTop() : 0);
+    return;
+  }
+  if (e.target === mapC) {
+    const b = blockNear(e.clientY - rect.top, rect.height);
+    mapC.style.cursor = b >= 0 ? 'pointer' : 'default';
+    mapC.title = b >= 0 ? `변경 ${b + 1} / ${S.blocks.length / 2} (클릭하면 이동)` : '변경 위치 (표시를 누르면 그 변경으로 이동, 드래그로 스크롤)';
+  }
+});
+window.addEventListener('mouseup', () => { mapDrag = null; });
+
+/* ---------- 변경 이동 ---------- */
+function updateNav() {
+  const nb = S.blocks.length / 2;
+  $('navinfo').textContent = nb ? `변경 ${S.cur >= 0 ? nf(S.cur + 1) : '-'} / ${nf(nb)}` : (S.rows && !S.single && S.rows.n ? '차이 없음' : '-');
+  $('bPrev').disabled = $('bNext').disabled = !nb;
+}
+function gotoBlock(b) {
+  const nb = S.blocks.length / 2;
+  if (b < 0 || b >= nb) { toast(b < 0 ? '첫 번째 변경입니다' : '마지막 변경입니다', 1200); return; }
+  S.cur = b; S.ver++;
+  const di = S.blockDisp[b];
+  const len = rowToDisp(S.blocks[2 * b + 1] - 1) - di + 1;
+  const vh = viewH(), LH = S.LH;
+  setTop(len * LH < vh * 0.6 ? di * LH - vh / 3 : di * LH - LH * 2);
+  updateNav();
+}
+function navBlock(dir) {
+  const nb = S.blocks.length / 2;
+  if (!nb) return;
+  const LH = S.LH, firstVis = S.top / LH, lastVis = (S.top + viewH()) / LH;
+  if (S.cur >= 0) {
+    const d = S.blockDisp[S.cur];
+    if (d >= firstVis - 1 && d <= lastVis) { gotoBlock(S.cur + dir); return; }
+  }
+  const ref = firstVis + viewH() / LH / 3;
+  let lo = 0, hi = nb;
+  if (dir > 0) {
+    while (lo < hi) { const m = (lo + hi) >> 1; if (S.blockDisp[m] > ref) hi = m; else lo = m + 1; }
+    gotoBlock(lo);
+  } else {
+    while (lo < hi) { const m = (lo + hi) >> 1; if (S.blockDisp[m] < ref - 1) lo = m + 1; else hi = m; }
+    gotoBlock(lo - 1);
+  }
+}
+function blockOfRow(ri) {
+  const B = S.blocks;
+  let lo = 0, hi = B.length / 2;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (B[2 * m + 1] <= ri) lo = m + 1; else hi = m; }
+  return lo < B.length / 2 && B[2 * lo] <= ri ? lo : -1;
+}
+
+/* ================= 편집 ================= */
+const edSideOf = el => el === P.L.inner ? 'L' : el === P.R.inner ? 'R' : null;
+const edFocused = () => !!edSideOf(document.activeElement);
+
+/* DOM 위치 → (side, 줄, 칸) */
+function domPos(node, off) {
+  if (!node) return null;
+  if (node.nodeType === 1 && node.classList && node.classList.contains('inner')) {
+    const kids = node.childNodes;
+    const k = kids[Math.min(off, kids.length - 1)];
+    if (!k) return null;
+    node = k; off = 0;
+  }
+  const row = rowOf(node);
+  if (!row || row._k < 0) return null;
+  const side = row._side;
+  if (row._li < 0) { const li = nearLine(side, row._k); return li < 0 ? null : { side, li, col: 0 }; }
+  const rg = document.createRange();
+  rg.setStart(row, 0);
+  try { rg.setEnd(node, off); } catch (_) { return null; }
+  return { side, li: row._li, col: Math.min(rg.toString().length, S.lines[side][row._li].length) };
+}
+/* 화면 행 di 이후(없으면 이전)의 실제 줄 */
+function nearLine(side, di) {
+  if (!S.rows) return -1;
+  for (let d = di; d < S.dispN; d++) { const ri = dispToRow(d); if (ri >= 0) { const li = lineAt(side, ri); if (li >= 0) return li; } }
+  for (let d = di - 1; d >= 0; d--) { const ri = dispToRow(d); if (ri >= 0) { const li = lineAt(side, ri); if (li >= 0) return li; } }
+  return -1;
+}
+function selModel() {
+  if (S.allSel) {
+    const side = S.allSel, L = S.lines[side], last = Math.max(0, L.length - 1);
+    return { side, a: { li: 0, col: 0 }, b: { li: last, col: L.length ? L[last].length : 0 }, collapsed: false, all: true };
+  }
+  const sel = getSelection();
+  if (!sel.rangeCount) return S.caret && edFocused() ? { side: S.caret.side, a: S.caret, b: S.caret, collapsed: true } : null;
+  const A = domPos(sel.anchorNode, sel.anchorOffset), F = domPos(sel.focusNode, sel.focusOffset);
+  if (!F) return null;
+  if (!A || A.side !== F.side) return { side: F.side, a: F, b: F, collapsed: true };
+  let a = A, b = F;
+  if (b.li < a.li || (b.li === a.li && b.col < a.col)) { a = F; b = A; }
+  return { side: a.side, a, b, collapsed: a.li === b.li && a.col === b.col };
+}
+function rangeText(m) {
+  const L = S.lines[m.side], a = m.a, b = m.b;
+  if (a.li === b.li) return L[a.li].slice(a.col, b.col);
+  const out = [L[a.li].slice(a.col)];
+  for (let i = a.li + 1; i < b.li; i++) out.push(L[i]);
+  out.push(L[b.li].slice(0, b.col));
+  return out.join('\n');
+}
+
+function textPoint(el, col) {
+  const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  let n, acc = 0, last = null;
+  while ((n = w.nextNode())) {
+    if (n.parentNode.classList && n.parentNode.classList.contains('more')) break;
+    const len = n.nodeValue.length;
+    if (acc + len >= col) return { node: n, off: col - acc };
+    acc += len; last = n;
+  }
+  return last ? { node: last, off: last.nodeValue.length } : { node: el, off: 0 };
+}
+function placeCaretDom() {
+  const c = S.caret;
+  if (!c || !S.rows) return false;
+  const p = P[c.side], ri = S.lineRow[c.side][c.li];
+  if (ri == null || ri < 0) return false;
+  const di = rowToDisp(ri);
+  if (dispToRow(di) !== ri || !p.rows.length) return false;
+  const el = p.rows[di % p.rows.length];
+  if (!el || el._k !== di || el.style.display === 'none') return false;
+  const { node, off } = textPoint(el, c.col);
+  if (document.activeElement !== p.inner) p.inner.focus({ preventScroll: true });
+  getSelection().setBaseAndExtent(node, off, node, off);
+  return true;
+}
+function setCaret(side, li, col, opt = {}) {
+  const L = S.lines[side];
+  if (!L.length || !S.rows) return;
+  li = clamp(li, 0, L.length - 1); col = clamp(col, 0, L[li].length);
+  S.caret = { side, li, col }; S.activeSide = side;
+  const ri = S.lineRow[side][li];
+  if (ri == null || ri < 0) return;
+  let di = rowToDisp(ri);
+  if (dispToRow(di) !== ri) { // 접힌 줄이면 펼쳐서 보이게
+    if (opt.scroll === false) return;
+    buildDisp(); layout(); drawMapBase(); di = rowToDisp(ri);
+  }
+  if (opt.scroll !== false) {
+    const LH = S.LH, vh = viewH(), y = di * LH;
+    if (y < S.top) S.top = clamp(y, 0, maxTop());
+    else if (y + LH > S.top + vh) S.top = clamp(y + LH - vh, 0, maxTop());
+  }
+  render();
+  placeCaretDom();
+}
+
+function pushUndo(side, kind, li) {
+  const now = Date.now(), U = S.lastUndo;
+  if ((kind === 'type' || kind === 'del') && U.kind === kind && U.side === side && U.li === li && now - U.t < 1500) { U.t = now; return; }
+  S.undo.push({ side, lines: S.lines[side].slice(), caret: S.caret ? { ...S.caret } : null, dirty: S.side[side].dirty });
+  if (S.undo.length > 100) S.undo.shift();
+  S.redo.length = 0;
+  S.lastUndo = { kind, side, li, t: now };
+}
+function undo(isRedo) {
+  const from = isRedo ? S.redo : S.undo, to = isRedo ? S.undo : S.redo;
+  const u = from.pop();
+  if (!u) { toast(isRedo ? '다시 실행할 내용이 없습니다' : '되돌릴 내용이 없습니다', 1000); return; }
+  to.push({ side: u.side, lines: S.lines[u.side].slice(), caret: S.caret ? { ...S.caret } : null, dirty: S.side[u.side].dirty });
+  S.lines[u.side] = u.lines;
+  S.side[u.side].dirty = u.dirty; S.side[u.side].stale = true;
+  S.lastUndo = { kind: '', side: '', li: -1, t: 0 };
+  S.allSel = null; paintAllSel();
+  diffSync();
+  if (u.caret && u.caret.side === u.side) setCaret(u.side, u.caret.li, u.caret.col);
+}
+function markDirty(side) {
+  const s = S.side[side];
+  s.dirty = true; s.stale = true;
+  updateHeads();
+}
+/* 범위 [a,b) 를 text 로 바꾼다. 모든 편집의 단일 진입점 */
+function doEdit(side, a, b, text, kind) {
+  pushUndo(side, kind, a.li);
+  const L = S.lines[side];
+  if (!L.length) L.push('');
+  const pre = L[a.li].slice(0, a.col), suf = L[b.li].slice(b.col);
+  const ins = text.split(/\r\n|\r|\n/);
+  const lastSeg = ins[ins.length - 1].length;
+  const col = ins.length === 1 ? pre.length + lastSeg : lastSeg;
+  ins[0] = pre + ins[0];
+  ins[ins.length - 1] += suf;
+  const structural = !(a.li === b.li && ins.length === 1);
+  if (!structural) L[a.li] = ins[0];
+  else S.lines[side] = L.slice(0, a.li).concat(ins, L.slice(b.li + 1));
+  S.allSel = null; paintAllSel();
+  markDirty(side);
+  const li = a.li + ins.length - 1;
+  S.caret = { side, li, col }; S.goal = col;
+  if (structural) {
+    diffSync();
+  } else {
+    const ri = S.lineRow[side][a.li];
+    S.intra.delete(ri);
+    const p = P[side], di = rowToDisp(ri), el = p.rows.length ? p.rows[di % p.rows.length] : null;
+    if (el && el._k === di) el._v = -1;
+    scheduleEditDiff();
+  }
+  setCaret(side, li, col);
+}
+function replaceAll(side, text, name) {
+  const s = S.side[side];
+  if (s.text == null) { setSide(side, { name: name || '새 텍스트', text }); return; }
+  pushUndo(side, 'edit', 0);
+  S.lines[side] = splitLines(text);
+  if (!S.lines[side].length) S.lines[side] = [''];
+  markDirty(side);
+  S.allSel = null; paintAllSel();
+  diffSync();
+  S.top = 0; layout();
+  setCaret(side, 0, 0);
+}
+/* Ctrl+A: 한쪽(A 또는 B) 전체만 선택. 페이지 전체 선택은 쓰지 않는다 */
+function selectAllSide(side) {
+  if (S.side[side].text == null || !S.lines[side].length) { const o = side === 'L' ? 'R' : 'L'; if (S.side[o].text == null || !S.lines[o].length) return; side = o; }
+  S.activeSide = side;
+  if (!S.caret || S.caret.side !== side) S.caret = { side, li: 0, col: 0 };
+  setCaret(side, S.caret.li, S.caret.col, { scroll: false });
+  if (document.activeElement !== P[side].inner) P[side].inner.focus({ preventScroll: true });
+  S.allSel = side; paintAllSel();
+  toast(`${side === 'L' ? 'A(왼쪽)' : 'B(오른쪽)'} 전체 선택 - Ctrl+C 복사, 입력/붙여넣기 시 전체 교체`, 1400);
+}
+function paintAllSel() { for (const side of SIDES) P[side].pane.classList.toggle('allsel', S.allSel === side); }
+
+/* 빈 쪽을 눌렀을 때: 입력 가능한 빈 텍스트로 시작 */
+function initEmpty(side) {
+  const s = S.side[side];
+  if (s.text == null) { S.side[side] = Object.assign(emptySide(), { name: '새 텍스트', text: '' }); dropUndo(side); }
+  if (!S.lines[side].length) S.lines[side] = [''];
+  updateHeads();
+  diffSync();
+  setCaret(side, 0, 0);
+}
+
+/* 화면 행 기준으로 위/아래 이동 (빈 칸·접힌 줄은 건너뜀) */
+function moveVert(side, from, delta) {
+  if (!S.rows) return;
+  const ri = S.lineRow[side][from.li];
+  let di = rowToDisp(ri);
+  const step = delta > 0 ? 1 : -1;
+  let target = -1, d = di, moved = 0;
+  while (true) {
+    d += step;
+    if (d < 0 || d >= S.dispN) break;
+    const r = dispToRow(d);
+    if (r < 0) continue;
+    const li = lineAt(side, r);
+    if (li < 0) continue;
+    target = li; moved++;
+    if (moved >= Math.abs(delta)) break;
+  }
+  if (target < 0) { setCaret(side, from.li, delta > 0 ? S.lines[side][from.li].length : 0); return; }
+  setCaret(side, target, Math.min(S.goal, S.lines[side][target].length));
+}
+
+const isWordCh = c => /[\p{L}\p{N}_]/u.test(c);
+function charLeft(s, c) { return c >= 2 && /[\uDC00-\uDFFF]/.test(s[c - 1]) && /[\uD800-\uDBFF]/.test(s[c - 2]) ? c - 2 : c - 1; }
+function charRight(s, c) { return c + 2 <= s.length && /[\uD800-\uDBFF]/.test(s[c]) && /[\uDC00-\uDFFF]/.test(s[c + 1]) ? c + 2 : c + 1; }
+function wordLeft(s, c) { let i = c; while (i > 0 && /\s/.test(s[i - 1])) i--; if (i > 0 && isWordCh(s[i - 1])) { while (i > 0 && isWordCh(s[i - 1])) i--; } else if (i > 0) i--; return i; }
+function wordRight(s, c) { let i = c; const n = s.length; if (i < n && isWordCh(s[i])) { while (i < n && isWordCh(s[i])) i++; } else if (i < n && !/\s/.test(s[i])) i++; while (i < n && /\s/.test(s[i])) i++; return i; }
+
+for (const side of SIDES) {
+  const inner = P[side].inner, body = P[side].body;
+
+  inner.addEventListener('beforeinput', e => {
+    const t = e.inputType;
+    if (t === 'insertCompositionText' || e.isComposing) return; // 한글 조합은 브라우저에 맡기고 input 에서 동기화
+    e.preventDefault();
+    if (t === 'historyUndo') { undo(false); return; }
+    if (t === 'historyRedo') { undo(true); return; }
+    const m = selModel();
+    if (!m) return;
+    const { a, b } = m, L = S.lines[m.side];
+    if (t === 'insertText' || t === 'insertReplacementText' || t === 'insertFromPaste' || t === 'insertFromDrop') {
+      const txt = e.data != null ? e.data : (e.dataTransfer ? e.dataTransfer.getData('text/plain') : '');
+      if (txt || !m.collapsed) doEdit(m.side, a, b, txt, m.collapsed && txt.length === 1 ? 'type' : 'edit');
+    } else if (t === 'insertParagraph' || t === 'insertLineBreak') {
+      doEdit(m.side, a, b, '\n', 'edit');
+    } else if (t.startsWith('delete')) {
+      if (!m.collapsed) { doEdit(m.side, a, b, '', 'edit'); return; }
+      if (!L.length) return;
+      const line = L[a.li], back = t.indexOf('Backward') >= 0;
+      let s = { li: a.li, col: a.col }, en = { li: a.li, col: a.col };
+      if (back) {
+        if (a.col === 0) { if (a.li === 0) return; s = { li: a.li - 1, col: L[a.li - 1].length }; }
+        else s.col = t.startsWith('deleteWord') ? wordLeft(line, a.col) : t.indexOf('Line') >= 0 ? 0 : charLeft(line, a.col);
+      } else {
+        if (a.col === line.length) { if (a.li >= L.length - 1) return; en = { li: a.li + 1, col: 0 }; }
+        else en.col = t.startsWith('deleteWord') ? wordRight(line, a.col) : t.indexOf('Line') >= 0 ? line.length : charRight(line, a.col);
+      }
+      doEdit(m.side, s, en, '', 'del');
+    }
+  });
+
+  // 한글 등 IME 조합: 조합 중에는 DOM 이 바뀌고, 끝나면 줄 내용을 모델로 옮긴다
+  inner.addEventListener('compositionstart', () => {
+    S.composing = true;
+    const m = selModel();
+    if (m) pushUndo(m.side, 'type', m.a.li);
+  });
+  inner.addEventListener('input', () => { if (S.composing) syncCaretRow(); });
+  inner.addEventListener('compositionend', () => {
+    S.composing = false;
+    syncCaretRow();
+    scheduleEditDiff();
+  });
+  inner.addEventListener('dragstart', e => e.preventDefault());
+
+  body.addEventListener('mousedown', e => {
+    if (e.button !== 0 || e.target === body) return; // body 자체 = 가로 스크롤바
+    S.activeSide = side;
+    if (S.allSel) { S.allSel = null; paintAllSel(); }
+    const s = S.side[side];
+    if (s.text == null || !S.lines[side].length) { e.preventDefault(); initEmpty(side); return; }
+    const row = e.target.closest ? e.target.closest('.r') : null;
+    if (row && row.classList.contains('gap')) { e.preventDefault(); return; }
+    if (!row || row._li < 0) {
+      e.preventDefault();
+      if (row) { const li = nearLine(side, row._k); if (li >= 0) setCaret(side, li, 0); }
+      else { const last = S.lines[side].length - 1; setCaret(side, last, S.lines[side][last].length); }
+    }
+  });
+  // 줄 클릭 시 해당 변경 블록을 현재 블록으로
+  inner.addEventListener('click', e => {
+    if (!S.rows) return;
+    const rect = inner.getBoundingClientRect();
+    const di = Math.floor((e.clientY - rect.top + S.top) / S.LH);
+    if (di < 0 || di >= S.dispN) return;
+    const ri = dispToRow(di);
+    const b = ri >= 0 ? blockOfRow(ri) : -1;
+    if (b !== S.cur) { S.cur = b; S.ver++; requestRender(); updateNav(); }
+  });
+}
+
+function syncCaretRow() {
+  const sel = getSelection();
+  if (!sel.focusNode) return;
+  const row = rowOf(sel.focusNode);
+  if (!row || row._li < 0) return;
+  const side = row._side, txt = row.textContent;
+  if (S.lines[side][row._li] !== txt) {
+    S.lines[side][row._li] = txt;
+    S.intra.delete(dispToRow(row._k));
+    markDirty(side);
+  }
+}
+
+document.addEventListener('selectionchange', () => {
+  const sel = getSelection();
+  if (!sel.rangeCount || !sel.focusNode) return;
+  const pos = domPos(sel.focusNode, sel.focusOffset);
+  if (!pos) return;
+  if (!S.caret || S.caret.side !== pos.side || S.caret.li !== pos.li) S.goal = pos.col;
+  else if (S.caret.col !== pos.col) S.goal = pos.col;
+  S.caret = pos; S.activeSide = pos.side;
+});
+
+/* 복사·잘라내기: 화면 DOM 이 아니라 실제 줄 내용으로 */
+function paneSel() {
+  if (!S.allSel && !edFocused()) return null;
+  const m = selModel();
+  return m && !m.collapsed ? m : null;
+}
+document.addEventListener('copy', e => {
+  const m = paneSel();
+  if (!m) return;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', rangeText(m));
+  if (m.all) toast(`${m.side === 'L' ? '왼쪽' : '오른쪽'} 전체 복사 (${nf(S.lines[m.side].length)}줄)`, 1200);
+});
+document.addEventListener('cut', e => {
+  const m = paneSel();
+  if (!m) return;
+  e.preventDefault();
+  e.clipboardData.setData('text/plain', rangeText(m));
+  doEdit(m.side, m.a, m.b, '', 'edit');
+});
+/* 붙여넣기: 커서가 있으면 그 자리에, 없으면 빈 쪽(또는 마지막으로 누른 쪽) 전체 */
+document.addEventListener('paste', e => {
+  if (e.target.tagName === 'INPUT') return;
+  e.preventDefault();
+  const txt = e.clipboardData ? e.clipboardData.getData('text/plain') : '';
+  if (!txt) { toast('클립보드에 텍스트가 없습니다', 1200); return; }
+  const m = edFocused() ? selModel() : null;
+  if (m && S.side[m.side].text != null && S.lines[m.side].length) { doEdit(m.side, m.a, m.b, txt, 'edit'); return; }
+  let side = S.activeSide;
+  if (S.side[side].text != null && S.lines[side].length && !(m && m.side === side)) {
+    if (S.side.L.text == null) side = 'L'; else if (S.side.R.text == null) side = 'R';
+  }
+  replaceAll(side, txt, '클립보드');
+  toast(`${side === 'L' ? '왼쪽' : '오른쪽'}에 붙여넣음 (Ctrl+Z 되돌리기)`, 1500);
+});
+
+/* ---------- 이름(라벨) 직접 입력: 이름을 클릭 ---------- */
+for (const side of SIDES) {
+  const fn = P[side].head.querySelector('.fname');
+  fn.title = '';
+  fn.addEventListener('click', () => {
+    const s = S.side[side];
+    if (s.text == null || fn.querySelector('input')) return;
+    const inp = document.createElement('input');
+    inp.className = 'rename'; inp.value = s.name || ''; inp.spellcheck = false;
+    inp.placeholder = '표시할 이름';
+    fn.textContent = ''; fn.appendChild(inp);
+    inp.focus(); inp.select();
+    let done = false;
+    const finish = ok => {
+      if (done) return; done = true;
+      if (ok) { const v = inp.value.trim(); if (v) S.side[side].name = v; }
+      updateHeads();
+    };
+    inp.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); finish(true); }
+      else if (e.key === 'Escape') { e.preventDefault(); finish(false); }
+      e.stopPropagation();
+    });
+    inp.addEventListener('blur', () => finish(true));
+  });
+}
+
+/* ---------- 저장 ---------- */
+function save(side) {
+  side = side || (S.caret ? S.caret.side : S.activeSide);
+  const s = S.side[side];
+  if (s.text == null) return;
+  if (!host) { toast('저장은 exe 에서만 됩니다'); return; }
+  if (S.opt.json && !s.jsonErr && !confirm('JSON 정리(들여쓰기)된 형태로 저장됩니다. 계속할까요?')) return;
+  host.postMessage({ type: 'save', side, path: s.path, name: s.name || '새 텍스트.txt', encoding: s.enc, text: joinLines(side) });
+}
+
+/* ---------- 검색 (Ctrl+F 팝업) ---------- */
+const findEl = $('find'), findBox = $('findbox');
+let findT = 0;
+function openFind() {
+  findBox.classList.add('on');
+  const m = edFocused() ? selModel() : null;
+  if (m && !m.collapsed && m.a.li === m.b.li && !m.all) { findEl.value = rangeText(m); applyFindQuery(); }
+  findEl.focus(); findEl.select();
+}
+function closeFind() {
+  findBox.classList.remove('on');
+  S.find.q = S.find.ql = ''; S.find.row = -1; S.find.di = -1;
+  findEl.classList.remove('nf'); $('findcnt').textContent = '';
+  S.ver++; requestRender();
+  if (S.caret) setCaret(S.caret.side, S.caret.li, S.caret.col, { scroll: false });
+}
+function applyFindQuery() {
+  S.find.q = findEl.value; S.find.ql = findEl.value.toLowerCase(); S.find.di = -1; S.find.row = -1;
+  findEl.classList.remove('nf');
+  countFind(); S.ver++; requestRender();
+}
+findEl.addEventListener('input', () => { clearTimeout(findT); findT = setTimeout(applyFindQuery, 120); });
+findEl.addEventListener('keydown', e => {
+  if (e.key === 'Enter' || e.key === 'F3') { e.preventDefault(); if (S.find.q !== findEl.value) applyFindQuery(); findNext(e.shiftKey ? -1 : 1); }
+  else if (e.key === 'Escape') { e.preventDefault(); closeFind(); }
+});
+$('fNext').onclick = () => findNext(1);
+$('fPrev').onclick = () => findNext(-1);
+$('fClose').onclick = closeFind;
+function rowHas(ri, q) {
+  const R = S.rows, l = R.l[ri], r = R.r[ri];
+  return (l >= 0 && S.lines.L[l].toLowerCase().indexOf(q) >= 0) || (r >= 0 && S.lines.R[r].toLowerCase().indexOf(q) >= 0);
+}
+function countFind() {
+  const q = S.find.ql;
+  if (!q || !S.rows) { $('findcnt').textContent = ''; return; }
+  let c = 0;
+  for (const side of SIDES) for (const s of S.lines[side]) if (s.toLowerCase().indexOf(q) >= 0) c++;
+  $('findcnt').textContent = nf(c) + '줄';
+  findEl.classList.toggle('nf', !c);
+}
+function findNext(dir) {
+  const q = S.find.ql;
+  if (!q || !S.rows || !S.dispN) return;
+  const N = S.dispN;
+  const start = S.find.di >= 0 ? S.find.di : (dir > 0 ? Math.floor(S.top / S.LH) - 1 : Math.floor((S.top + viewH()) / S.LH));
+  for (let step = 1; step <= N; step++) {
+    const di = ((start + dir * step) % N + N) % N;
+    const ri = dispToRow(di);
+    if (ri < 0 || !rowHas(ri, q)) continue;
+    S.find.di = di; S.find.row = ri; S.ver++;
+    const y = di * S.LH;
+    if (y < S.top || y + S.LH > S.top + viewH()) setTop(y - viewH() / 2); else requestRender();
+    for (const side of SIDES) {
+      const li = lineAt(side, ri);
+      if (li < 0) continue;
+      const p = S.lines[side][li].toLowerCase().indexOf(q);
+      if (p < 0) continue;
+      const x = p * S.CW, body = P[side].body;
+      if (x < body.scrollLeft || x > body.scrollLeft + body.clientWidth - 40) body.scrollLeft = Math.max(0, x - body.clientWidth / 3);
+      break;
+    }
+    findEl.classList.remove('nf');
+    return;
+  }
+  findEl.classList.add('nf');
+  toast('찾을 수 없습니다', 1200);
+}
+
+/* ---------- 상태 표시 ---------- */
+function updateStatus() {
+  const st = $('stleft'), sr = $('stright');
+  const L = S.side.L, R = S.side.R;
+  if (L.text == null && R.text == null) {
+    st.textContent = '파일을 끌어다 놓거나(두 개면 좌우에 하나씩), 빈 쪽을 클릭하고 Ctrl+V 로 붙여넣으세요.'; sr.textContent = ''; return;
+  }
+  if (S.single) { st.textContent = (L.text == null ? '왼쪽' : '오른쪽') + ' 파일을 넣으면 비교합니다. (빈 쪽 클릭 후 Ctrl+V 가능)'; sr.textContent = ''; return; }
+  const s = S.stats;
+  if (!s.blocks) {
+    const notes = [];
+    if (L.eol && R.eol && L.eol !== R.eol) notes.push(`줄바꿈 다름: ${L.eol} / ${R.eol}`);
+    if (L.enc && R.enc && L.enc !== R.enc) notes.push(`인코딩 다름: ${L.enc} / ${R.enc}`);
+    const ign = [S.opt.ws && '공백', S.opt.cs && '대소문자'].filter(Boolean);
+    st.innerHTML = `<span class="same">내용이 같습니다</span>` + (ign.length ? ` (${ign.join('·')} 무시 기준)` : '') + (notes.length ? ' · ' + esc(notes.join(' · ')) : '');
+  } else {
+    st.innerHTML = `변경 블록 <b>${nf(s.blocks)}</b> · <span class="k" style="background:var(--mk-chg)"></span>수정 ${nf(s.chg)}줄 · <span class="k" style="background:var(--mk-del)"></span>삭제 ${nf(s.del)}줄 · <span class="k" style="background:var(--mk-ins)"></span>추가 ${nf(s.ins)}줄`;
+  }
+  sr.textContent = `A ${nf(S.lines.L.length)}줄 · B ${nf(S.lines.R.length)}줄 · 비교 ${nf(S.ms)}ms`;
+}
+
+/* ---------- 옵션/버튼 ---------- */
+const optMap = { oWs: 'ws', oCs: 'cs', oJson: 'json', oOnly: 'only', oSyncH: 'syncH' };
+for (const [id, key] of Object.entries(optMap)) {
+  const el = $(id);
+  el.checked = !!S.opt[key];
+  el.addEventListener('change', () => {
+    S.opt[key] = el.checked; saveOpt();
+    if (key === 'syncH') { if (el.checked) P.R.body.scrollLeft = P.L.body.scrollLeft; return; }
+    if (key === 'only') { keepPositionWhile(() => { buildDisp(); S.ver++; layout(); drawMapBase(); }); updateNav(); return; }
+    S.keepTop = true;
+    scheduleDiff();
+  });
+}
+/* 변경만 보기 전환 시 지금 보던 줄 유지 */
+function keepPositionWhile(fn) {
+  let ri = -1;
+  if (S.rows && S.dispN) {
+    const di = Math.min(S.dispN - 1, Math.floor((S.top + viewH() / 3) / S.LH));
+    ri = dispToRow(di);
+    if (ri < 0) { for (let d = di + 1; d < S.dispN; d++) { const r = dispToRow(d); if (r >= 0) { ri = r; break; } } }
+  }
+  fn();
+  if (ri >= 0) setTop(rowToDisp(ri) * S.LH - viewH() / 3);
+}
+
+$('bSwap').onclick = () => {
+  syncText('L'); syncText('R');
+  const t = S.side.L; S.side.L = S.side.R; S.side.R = t;
+  for (const u of S.undo.concat(S.redo)) u.side = u.side === 'L' ? 'R' : 'L';
+  S.caret = null;
+  S.keepTop = true; updateHeads(); scheduleDiff();
+};
+function reload() {
+  if (!host) return;
+  let any = false;
+  for (const side of SIDES) {
+    const s = S.side[side];
+    if (!s.path) continue;
+    host.postMessage({ type: 'reload', side, path: s.path }); any = true;
+  }
+  if (any) toast('다시 읽는 중…', 800);
+}
+$('bReload').onclick = reload;
+$('bPrev').onclick = () => navBlock(-1);
+$('bNext').onclick = () => navBlock(1);
+function setFs(v) {
+  v = clamp(v, 9, 28);
+  if (v === S.opt.fs) return;
+  const ratio = S.dispN ? S.top / (S.dispN * S.LH) : 0;
+  S.opt.fs = v; saveOpt(); measure(); computeWidths(); S.ver++;
+  S.top = ratio * S.dispN * S.LH;
+  layout(); drawMap();
+}
+$('bFsUp').onclick = () => setFs(S.opt.fs + 1);
+$('bFsDn').onclick = () => setFs(S.opt.fs - 1);
+function applyTheme() { document.documentElement.classList.toggle('dark', !!S.opt.dark); }
+$('bTheme').onclick = () => { S.opt.dark = !S.opt.dark; saveOpt(); applyTheme(); drawMapBase(); };
+
+/* 열기/붙여넣기/비우기/저장 버튼 */
+document.querySelectorAll('.pbtns button').forEach(b => b.addEventListener('click', async () => {
+  const side = b.dataset.side, act = b.dataset.act;
+  S.activeSide = side;
+  if (act === 'clear') { clearSide(side); return; }
+  if (act === 'save') { save(side); return; }
+  if (host) { host.postMessage({ type: act === 'open' ? 'open' : 'clipboard', side }); return; }
+  // 호스트 없이(브라우저에서 직접 열었을 때)
+  if (act === 'open') {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.multiple = true;
+    inp.onchange = () => readFilesJs(inp.files, side);
+    inp.click();
+  } else {
+    try { setSide(side, { name: '클립보드', text: await navigator.clipboard.readText() }); } catch (e) { toast('클립보드를 읽을 수 없습니다'); }
+  }
+}));
+
+async function decodeFile(f) {
+  const buf = new Uint8Array(await f.arrayBuffer());
+  let enc = 'UTF-8', text;
+  if (buf[0] === 0xEF && buf[1] === 0xBB && buf[2] === 0xBF) { enc = 'UTF-8 BOM'; text = new TextDecoder('utf-8').decode(buf.subarray(3)); }
+  else if (buf[0] === 0xFF && buf[1] === 0xFE) { enc = 'UTF-16 LE'; text = new TextDecoder('utf-16le').decode(buf.subarray(2)); }
+  else if (buf[0] === 0xFE && buf[1] === 0xFF) { enc = 'UTF-16 BE'; text = new TextDecoder('utf-16be').decode(buf.subarray(2)); }
+  else { try { text = new TextDecoder('utf-8', { fatal: true }).decode(buf); } catch (_) { enc = 'CP949'; text = new TextDecoder('euc-kr').decode(buf); } }
+  return { name: f.name, path: null, encoding: enc, size: f.size, text };
+}
+async function readFilesJs(files, side) {
+  const fs = [...files];
+  if (fs.length >= 2) { setSide('L', await decodeFile(fs[0])); setSide('R', await decodeFile(fs[1])); }
+  else if (fs.length === 1) setSide(side, await decodeFile(fs[0]));
+}
+
+/* ---------- 드래그 앤 드롭 (파일) ---------- */
+const dropEl = $('drop');
+let dragN = 0;
+const dropSide = e => e.clientX < window.innerWidth / 2 ? 'L' : 'R';
+const hasFiles = e => e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+window.addEventListener('dragenter', e => { e.preventDefault(); if (!hasFiles(e)) return; dragN++; dropEl.classList.add('on'); });
+window.addEventListener('dragleave', e => { e.preventDefault(); if (!hasFiles(e)) return; if (--dragN <= 0) { dragN = 0; dropEl.classList.remove('on'); } });
+window.addEventListener('dragover', e => {
+  e.preventDefault();
+  if (!hasFiles(e)) return;
+  e.dataTransfer.dropEffect = 'copy';
+  const s = dropSide(e), many = e.dataTransfer.items && e.dataTransfer.items.length >= 2;
+  $('dropL').classList.toggle('on', many || s === 'L');
+  $('dropR').classList.toggle('on', many || s === 'R');
+});
+window.addEventListener('drop', e => {
+  e.preventDefault();
+  dragN = 0; dropEl.classList.remove('on');
+  const side = dropSide(e), dt = e.dataTransfer;
+  if (!dt || !dt.files || !dt.files.length) return;
+  if (host && host.postMessageWithAdditionalObjects) host.postMessageWithAdditionalObjects({ type: 'drop', side }, dt.files);
+  else readFilesJs(dt.files, side);
+});
+
+/* ---------- 키보드 ---------- */
+document.addEventListener('keydown', e => {
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+  if (findBox.contains(e.target) || e.target.tagName === 'INPUT') return;
+  // 공통 단축키
+  if (k === 'F8' || (e.altKey && k === 'ArrowDown')) { e.preventDefault(); navBlock(e.shiftKey && k === 'F8' ? -1 : 1); return; }
+  if (k === 'F7' || (e.altKey && k === 'ArrowUp')) { e.preventDefault(); navBlock(-1); return; }
+  if (ctrl && (k === 'f' || k === 'F')) { e.preventDefault(); openFind(); return; }
+  if (ctrl && (k === 'a' || k === 'A')) { e.preventDefault(); selectAllSide(edSideOf(document.activeElement) || S.activeSide); return; }
+  if (k === 'F3') { e.preventDefault(); if (!findEl.value) openFind(); else { if (S.find.q !== findEl.value) applyFindQuery(); findNext(e.shiftKey ? -1 : 1); } return; }
+  if (k === 'F5') { e.preventDefault(); reload(); return; }
+  if (ctrl && (k === 's' || k === 'S')) { e.preventDefault(); save(); return; }
+  if (ctrl && (k === '=' || k === '+')) { e.preventDefault(); setFs(S.opt.fs + 1); return; }
+  if (ctrl && k === '-') { e.preventDefault(); setFs(S.opt.fs - 1); return; }
+  if (ctrl && k === '0') { e.preventDefault(); setFs(13); return; }
+  if (ctrl && !e.shiftKey && (k === 'z' || k === 'Z')) { e.preventDefault(); undo(false); return; }
+  if (ctrl && ((k === 'y' || k === 'Y') || (e.shiftKey && (k === 'z' || k === 'Z')))) { e.preventDefault(); undo(true); return; }
+  if (k === 'Escape' && findBox.classList.contains('on')) { e.preventDefault(); closeFind(); return; }
+
+  const side = edSideOf(document.activeElement);
+  if (side) { editorKey(e, side); return; }
+
+  // 편집 중이 아닐 때: 스크롤
+  const LH = S.LH;
+  switch (k) {
+    case 'ArrowDown': e.preventDefault(); setTop(S.top + LH); break;
+    case 'ArrowUp': e.preventDefault(); setTop(S.top - LH); break;
+    case 'PageDown': e.preventDefault(); setTop(S.top + viewH() - LH); break;
+    case 'PageUp': e.preventDefault(); setTop(S.top - viewH() + LH); break;
+    case 'Home': if (ctrl) { e.preventDefault(); setTop(0); } break;
+    case 'End': if (ctrl) { e.preventDefault(); setTop(maxTop()); } break;
+    case 'ArrowRight': e.preventDefault(); P.L.body.scrollLeft += S.CW * 8; if (!S.opt.syncH) P.R.body.scrollLeft += S.CW * 8; break;
+    case 'ArrowLeft': e.preventDefault(); P.L.body.scrollLeft -= S.CW * 8; if (!S.opt.syncH) P.R.body.scrollLeft -= S.CW * 8; break;
+  }
+});
+
+function editorKey(e, side) {
+  const k = e.key, ctrl = e.ctrlKey || e.metaKey;
+  const L = S.lines[side];
+  if (!L.length) return;
+  // 커서가 화면 밖으로 나가 DOM 선택이 없으면 먼저 커서 위치로 돌아간다
+  if (!getSelection().rangeCount && S.caret && S.caret.side === side && !ctrl && !['Shift', 'Control', 'Alt'].includes(k)) setCaret(side, S.caret.li, S.caret.col);
+
+  if (k === 'Escape') { e.preventDefault(); S.allSel = null; paintAllSel(); getSelection().removeAllRanges(); document.activeElement.blur(); return; }
+
+  // 한글 입력 시작 전에 여러 줄 선택은 먼저 지운다 (조합은 막을 수 없으므로)
+  if ((k === 'Process' || e.keyCode === 229) && !e.isComposing) {
+    const m = selModel();
+    if (m && !m.collapsed && (m.all || m.a.li !== m.b.li)) doEdit(m.side, m.a, m.b, '', 'edit');
+    return;
+  }
+  if (e.isComposing) return;
+
+  const nav = ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'PageUp', 'PageDown', 'Home', 'End'].includes(k);
+  if (S.allSel && nav) {
+    S.allSel = null; paintAllSel();
+    if (k === 'ArrowUp' || k === 'PageUp' || k === 'Home') { e.preventDefault(); setCaret(side, 0, 0); return; }
+    if (k === 'ArrowDown' || k === 'PageDown' || k === 'End') { e.preventDefault(); setCaret(side, L.length - 1, L[L.length - 1].length); return; }
+  }
+  if (k === 'Tab' && !ctrl && !e.altKey) {
+    e.preventDefault();
+    const m = selModel();
+    if (m) doEdit(m.side, m.a, m.b, '\t', 'type');
+    return;
+  }
+  const c = S.caret && S.caret.side === side ? S.caret : null;
+  if (!c || e.shiftKey || e.altKey) return; // Shift+방향키 선택은 기본 동작
+  const sel = getSelection();
+  const collapsed = !sel.rangeCount || sel.isCollapsed;
+  switch (k) {
+    case 'ArrowUp': e.preventDefault(); moveVert(side, c, -1); break;
+    case 'ArrowDown': e.preventDefault(); moveVert(side, c, 1); break;
+    case 'PageUp': e.preventDefault(); moveVert(side, c, -Math.max(1, Math.floor(viewH() / S.LH) - 1)); break;
+    case 'PageDown': e.preventDefault(); moveVert(side, c, Math.max(1, Math.floor(viewH() / S.LH) - 1)); break;
+    case 'Home': if (ctrl) { e.preventDefault(); S.goal = 0; setCaret(side, 0, 0); } break;
+    case 'End': if (ctrl) { e.preventDefault(); const l = L.length - 1; S.goal = L[l].length; setCaret(side, l, L[l].length); } break;
+    case 'ArrowLeft':
+      if (collapsed && c.col === 0 && !ctrl && c.li > 0) { e.preventDefault(); const pl = c.li - 1; S.goal = L[pl].length; setCaret(side, pl, L[pl].length); }
+      break;
+    case 'ArrowRight':
+      if (collapsed && c.col === L[c.li].length && !ctrl && c.li < L.length - 1) { e.preventDefault(); S.goal = 0; setCaret(side, c.li + 1, 0); }
+      break;
+  }
+}
+
+/* ---------- 호스트 메시지 ---------- */
+if (host) {
+  host.addEventListener('message', e => {
+    const d = e.data;
+    if (!d || !d.type) return;
+    if (d.type === 'file') {
+      const side = d.side === 'R' ? 'R' : 'L';
+      if (d.name === '클립보드') { replaceAll(side, d.text || '', '클립보드'); return; }
+      setSide(side, d);
+    } else if (d.type === 'saved') {
+      const s = S.side[d.side];
+      s.path = d.path; s.name = d.name; s.enc = d.encoding; s.size = d.size; s.dirty = false;
+      syncText(d.side);
+      updateHeads();
+      toast('저장했습니다\n' + d.path, 1800);
+    } else if (d.type === 'error') toast(d.message, 4000);
+  });
+}
+
+let resizeT = 0;
+window.addEventListener('resize', () => { clearTimeout(resizeT); resizeT = setTimeout(() => { layout(); drawMapBase(); }, 30); });
+
+/* 시작 */
+applyTheme();
+measure();
+updateHeads();
+updateNav();
+updateStatus();
+layout();
+drawMapBase();
+window.__fastdiff = { setSide, S, computeDiff, doEdit, setCaret };
+if (host) host.postMessage({ type: 'ready' });
+</script>
+</body>
+</html>

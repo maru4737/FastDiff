@@ -1,0 +1,7 @@
+bin/
+obj/
+publish/
+*.user
+.vs/
+# 개인 아이콘(저작권 이미지)은 올리지 않음
+app.ico
